@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESG 桌遊計分板</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --success: #27ae60;
+            --danger: #c0392b;
+            --warning: #f39c12;
+            --light: #f8f9fa;
+        }
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-image: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            margin: 0;
+            padding: 15px;
+            color: #333;
+        }
+        .container { width: 98%; margin: 0 auto; max-width: 1600px; }
+        header { text-align: center; margin-bottom: 15px; }
+        h1 { color: var(--primary); margin: 0 0 5px 0; font-size: 1.8rem; }
+        header p { margin: 0; color: #555; font-size: 0.95rem; }
+        
+        .event-panel {
+            background: #34495e; color: white; padding: 15px; border-radius: 12px;
+            margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+        }
+        .event-panel h2 { margin: 0 0 10px 0; font-size: 1.2rem; color: #f1c40f; }
+        .event-select-wrapper { display: flex; gap: 10px; }
+        .select-event { flex: 1; padding: 10px; font-size: 1rem; border-radius: 6px; border: none; font-weight: bold; }
+        .btn-trigger { background: var(--success); color: white; border: none; padding: 0 20px; font-size: 1rem; font-weight: bold; border-radius: 6px; cursor: pointer; }
+        .btn-trigger:hover { background: #219653; }
+
+        .flex-board {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+        .player-card {
+            flex: 1; min-width: 0;
+            background: white; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            padding: 15px; border-top: 8px solid var(--primary); display: flex;
+            flex-direction: column; justify-content: space-between;
+        }
+        .player-card.eliminated { background: #ffebee; border-top-color: var(--danger); opacity: 0.6; }
+        
+        .player-header { margin-bottom: 12px; }
+        .player-name { font-size: 1.25rem; font-weight: bold; border-bottom: 2px dashed #ccc; padding-bottom: 4px; margin-bottom: 8px; text-align: center; }
+        .select-job { font-size: 0.95rem; padding: 5px; border-radius: 5px; border: 1px solid #ccc; width: 100%; background: #fff; font-weight: bold; color: var(--primary); text-align: center; }
+        
+        .score-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding: 8px 10px; background: var(--light); border-radius: 6px; }
+        .score-label { font-weight: bold; font-size: 0.95rem; display: flex; align-items: center; }
+        
+        .counter { display: flex; align-items: center; gap: 8px; }
+        .btn { background: #ddd; border: none; width: 28px; height: 28px; border-radius: 50%; font-weight: bold; cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center; }
+        .btn:hover { background: #bbb; }
+        .btn-plus { background: #bdf; }
+        .val { font-size: 1.2rem; font-weight: bold; width: 28px; text-align: center; }
+        
+        .status-badge { font-size: 0.8rem; padding: 5px; border-radius: 6px; text-align: center; margin-top: 8px; font-weight: bold; }
+        .status-ok { background: #e8f5e9; color: var(--success); }
+        .status-warn { background: #ffe0b2; color: var(--warning); }
+
+        .footer-panel {
+            background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;
+        }
+        .monitor-stats { display: flex; gap: 15px; flex-wrap: wrap; }
+        .stat-item { font-size: 0.95rem; font-weight: bold; background: var(--light); padding: 8px 15px; border-radius: 8px; border-left: 5px solid var(--primary); }
+        .stat-item span { color: var(--danger); font-size: 1.15rem; margin-left: 5px; }
+        
+        .control-btns { display: flex; gap: 10px; }
+        .btn-action { background: var(--primary); color: white; border: none; padding: 10px 20px; font-size: 0.95rem; font-weight: bold; border-radius: 8px; cursor: pointer; }
+        .btn-action:hover { background: #1a252f; }
+        .btn-calc { background: var(--danger); }
+        .btn-calc:hover { background: #c0392b; }
+        .btn-reset { background: #7f8c8d; }
+        .btn-reset:hover { background: #95a5a6; }
+        
+        #resultModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; max-width: 550px; width: 90%; }
+        .close-modal { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; width: 100%; margin-top: 15px; font-size: 1rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🌍 ESG 桌遊計分板</h1>
+           </header>
+
+    <div class="event-panel">
+        <h2>🃏 事件卡</h2>
+        <div class="event-select-wrapper">
+            <select id="eventSelector" class="select-event">
+                <optgroup label="🌱 E 環境事件卡">
+                    <option value="E1">E1 全球碳稅上路 [能源業/製造業: E-2] [科技業: E+1]</option>
+                    <option value="E2">E2 極端氣候災害 [農業/觀光業: E-2] [能源業: 污染+1]</option>
+                    <option value="E3">E3 綠能補助計畫 [科技業: E+1] [能源業: E+2]</option>
+                    <option value="E4">E4 海洋塑膠危機 [服務業: E-1] [製造業: E-2] [農業: E+1]</option>
+                    <option value="E5">E5 生物多樣性公約 [觀光業: E+1] [能源業/製造業: E-1] [農業: E-2]</option>
+                    <option value="E6">E6 廢棄物循環技術 [服務業: E+1] [製造業: E+2]</option>
+                    <option value="E7">E7 ESG投資熱潮 [科技業: E+1] [金融業: E+2]</option>
+                    <option value="E8">E8 亞馬遜雨林保護基金 [觀光業: E+2] [金融業: E+2]</option>
+                    <option value="E9">E9 全球塑膠公約 [服務業/製造業: E+1] [能源業: E-1]</option>
+                    <option value="E10">E10 非法傾倒廢棄物 [科技業: E-1] [製造業: E-2]</option>
+                    <option value="E11">E11 國際環保稽查 (自動比較：全場污染最低者 E+2，最高者 E-2)</option>
+                </optgroup>
+                <optgroup label="🤝 S 社會事件卡">
+                    <option value="S1">S1 勞工罷工潮 [科技業: S-1] [製造業/服務業: S-2]</option>
+                    <option value="S2">S2 個資外洩事件 [科技業/金融業: S-2]</option>
+                    <option value="S3">S3 公平貿易認證 [製造業/服務業: S+1] [農業: S+2]</option>
+                    <option value="S4">S4 消費者抵制運動 [製造業: S-1] [服務業: S-2]</option>
+                    <option value="S5">S5 童工醜聞 [農業/服務業: S-1] [製造業: S-2]</option>
+                    <option value="S6">S6 彈性遠距工作制度 [科技業/金融業/服務業: S+1]</option>
+                    <option value="S7">S7 職場壓力心理諮商 [科技業/金融業/服務業: S+1]</option>
+                    <option value="S8">S8 全球公共衛生危機 [科技業: S+1] [觀光業/服務業: S-2]</option>
+                </optgroup>
+                <optgroup label="⚖️ G 治理事件卡">
+                    <option value="G1">G1 跨國專利保護 [農業/製造業/能源業: G+1] [科技業: G+2]</option>
+                    <option value="G2">G2 財務報表透明化 [金融業: G+1] [製造業/能源業: G-1]</option>
+                    <option value="G3">G3 導入AI稽核系統 [金融業/科技業/製造業: G+1]</option>
+                    <option value="G4">G4 內線交易調查 [製造業: G-1] [金融業/科技業: G-2]</option>
+                    <option value="G5">G5 海外逃稅爭議 [科技業: G-1] [製造業/金融業: G-2]</option>
+                    <option value="G6">G6 供應鏈透明化 [製造業/金融業/服務業: G+1]</option>
+                    <option value="G7">G7 歐盟AI法案合規認證 [金融業: G+1] [科技業: G+2]</option>
+                    <option value="G8">G8 友岸外包 [製造業/科技業: G+1]</option>
+                    <option value="G9">G9 核心技術外洩 [金融業: G-1] [科技業/製造業: G-2]</option>
+                    <option value="G10">G10 董事會透明改革 [自由選擇是否支付1人才: 有支付者 G+2]</option>
+                    <option value="G11">G11 永續治理典範企業 [自動判定：若 E、S、G 皆至少 2 分者: G+1]</option>
+                </optgroup>
+            </select>
+            <button class="btn-trigger" onclick="triggerEvent()">確定</button>
+        </div>
+    </div>
+
+    <div class="flex-board" id="playersGrid"></div>
+
+    <div class="footer-panel">
+        <div class="monitor-stats">
+            <div class="stat-item">全場污染標記總值：<span id="globalMaxPollution">0 點</span></div>
+            <div class="stat-item">當前每回合 ESG 骰子應骰：<span id="globalDiceCount" style="color:var(--warning)">1 次</span></div>
+            <div class="stat-item">已達成規定的豁免企業有：<span id="globalExemptCount" style="color:var(--success)">0 家</span></div>
+        </div>
+        <div class="control-btns">
+            <button class="btn-action btn-calc" onclick="calculateEndGame()">💥 遊戲結束（一鍵算綜合貢獻度勝負）</button>
+            <button class="btn-action btn-reset" onclick="resetGame()">🔄 重設新賽局</button>
+        </div>
+    </div>
+</div>
+
+<div id="resultModal">
+    <div class="modal-content">
+        <h2 style="text-align:center; color:var(--primary);">📊 綜合結算報告</h2>
+        <div id="resultBody" style="text-align: left; margin: 20px 0; line-height: 1.6; max-height: 400px; overflow-y: auto;"></div>
+        <button class="close-modal" onclick="closeModal()">確認並關閉</button>
+    </div>
+</div>
+
+<script>
+const jobs = ["未選擇", "金融業", "能源業", "製造業", "科技業", "觀光業", "農業", "服務業"];
+let players = JSON.parse(localStorage.getItem('esg_ultimate_players')) || [
+    { id: 1, name: "玩家 1", job: "金融業", e: 0, s: 0, g: 0, pollution: 0, impact: 0, eliminated: false },
+    { id: 2, name: "玩家 2", job: "能源業", e: 0, s: 0, g: 0, pollution: 0, impact: 0, eliminated: false },
+    { id: 3, name: "玩家 3", job: "製造業", e: 0, s: 0, g: 0, pollution: 0, impact: 0, eliminated: false },
+    { id: 4, name: "玩家 4", job: "科技業", e: 0, s: 0, g: 0, pollution: 0, impact: 0, eliminated: false }
+];
+
+function render() {
+    const grid = document.getElementById('playersGrid');
+    grid.innerHTML = '';
+    
+    let currentMaxPollution = 0;
+    let exemptCount = 0;
+
+    players.forEach((p, idx) => {
+        if (p.pollution > currentMaxPollution) { currentMaxPollution = p.pollution; }
+        const hasExemption = (p.e >= 1 && p.s >= 1 && p.g >= 1);
+        if (hasExemption) exemptCount++;
+        
+        const statusText = hasExemption ? "🟢 已達【豁免】資格" : "🔴 未達豁免 (指標有0)";
+        let jobOptions = jobs.map(j => `<option value="${j}" ${p.job === j ? 'selected' : ''}>${j}</option>`).join('');
+
+        const card = document.createElement('div');
+        card.className = `player-card ${p.eliminated ? 'eliminated' : ''}`;
+        card.innerHTML = `
+            <div class="player-header">
+                <div class="player-name" contenteditable="true" onblur="updateName(${idx}, this.innerText)">${p.name}</div>
+                <select class="select-job" onchange="updateJob(${idx}, this.value)">${jobOptions}</select>
+            </div>
+            
+            <div class="score-row"><span class="score-label">🌱 環境 (E)</span><div class="counter"><button class="btn" onclick="changeScore(${idx}, 'e', -1)">-</button><span class="val">${p.e}</span><button class="btn btn-plus" onclick="changeScore(${idx}, 'e', 1)">+</button></div></div>
+            <div class="score-row"><span class="score-label">🤝 社會 (S)</span><div class="counter"><button class="btn" onclick="changeScore(${idx}, 's', -1)">-</button><span class="val">${p.s}</span><button class="btn btn-plus" onclick="changeScore(${idx}, 's', 1)">+</button></div></div>
+            <div class="score-row"><span class="score-label">⚖️ 治理 (G)</span><div class="counter"><button class="btn" onclick="changeScore(${idx}, 'g', -1)">-</button><span class="val">${p.g}</span><button class="btn btn-plus" onclick="changeScore(${idx}, 'g', 1)">+</button></div></div>
+            
+            <div class="score-row" style="background:${p.pollution >= 10 ? '#ffcdd2' : '#eceff1'}"><span class="score-label">⚠️ 污染標記</span><div class="counter"><button class="btn" onclick="changeScore(${idx}, 'pollution', -1)">-</button><span class="val">${p.pollution}</span><button class="btn btn-plus" onclick="changeScore(${idx}, 'pollution', 1)">+</button></div></div>
+            <div class="score-row" style="background:#fff9c4"><span class="score-label">🏆 影響力標記</span><div class="counter"><button class="btn" onclick="changeScore(${idx}, 'impact', -1)">-</button><span class="val">${p.impact}</span><button class="btn btn-plus" onclick="changeScore(${idx}, 'impact', 1)">+</button></div></div>
+            
+            <div class="status-badge ${hasExemption ? 'status-ok' : 'status-warn'}">${statusText}</div>
+        `;
+        grid.appendChild(card);
+    });
+
+    document.getElementById('globalMaxPollution').innerText = `${currentMaxPollution} 點`;
+    document.getElementById('globalExemptCount').innerText = `${exemptCount} 家`;
+    
+    let diceText = "1 次";
+    if (currentMaxPollution >= 6 && currentMaxPollution <= 12) { diceText = "2 次"; }
+    else if (currentMaxPollution >= 13) { diceText = "2 次 +淘汰警告"; }
+    document.getElementById('globalDiceCount').innerText = diceText;
+
+    localStorage.setItem('esg_ultimate_players', JSON.stringify(players));
+}
+
+function changeScore(idx, type, amount) {
+    players[idx][type] += amount;
+    if(players[idx].e < 0) players[idx].e = 0; if(players[idx].s < 0) players[idx].s = 0; if(players[idx].g < 0) players[idx].g = 0;
+    if(players[idx].pollution < 0) players[idx].pollution = 0; if(players[idx].impact < 0) players[idx].impact = 0;
+    
+    if(type === 'impact' && players[idx].impact >= 7) alert(`🏆 正常獲勝！ 恭喜 ${players[idx].name} 的影響力分數率先達到 7 分！`);
+    if(type === 'pollution' && players[idx].pollution >= 15) alert(`⚠️ 警告：${players[idx].name} 的污染值已封頂（15點）！`);
+    render();
+}
+
+function updateName(idx, newName) { players[idx].name = newName; render(); }
+function updateJob(idx, newJob) { players[idx].job = newJob; render(); }
+
+function triggerEvent() {
+    const eventId = document.getElementById('eventSelector').value;
+    
+    // E11 特殊集體判定
+    if(eventId === "E11") {
+        let pollutions = players.map(p => p.pollution);
+        let minP = Math.min(...pollutions);
+        let maxP = Math.max(...pollutions);
+        if(minP === maxP) { alert("⚖️ 所有人污染值相同，E11 無效果。"); return; }
+        players.forEach(p => {
+            if(p.pollution === minP) p.e += 2;
+            if(p.pollution === maxP) p.e = Math.max(0, p.e - 2);
+        });
+        alert("✨ 執行 E11 國際環保稽查成功！最低者 E+2，最高者 E-2。");
+        render(); return;
+    }
+
+    // G10 彈出視窗詢問
+    if(eventId === "G10") {
+        let optionsText = players.map((p, i) => `${i + 1}: ${p.name} (${p.job})`).join("\n");
+        let choice = prompt(`🃏 G10 董事會透明改革：\n請輸入有支付 1 人才的玩家編號（例如輸入 1 代表玩家1，若多人支付請分次執行，無人支付請按取消）:\n\n${optionsText}`);
+        if (choice && choice >= 1 && choice <= 4) {
+            players[choice - 1].g += 2;
+            alert(`✨ 已幫 ${players[choice - 1].name} 治理 (G) 分數 +2！`);
+            render();
+        }
+        return;
+    }
+
+    // G11 自動門檻判定 (E,S,G 皆 >= 2)
+    if(eventId === "G11") {
+        let count = 0;
+        players.forEach(p => {
+            if (p.e >= 2 && p.s >= 2 && p.g >= 2) {
+                p.g += 1;
+                count++;
+            }
+        });
+        alert(`✨ 執行 G11 判定成功！全場共有 ${count} 位玩家符合「E、S、G 皆至少 2 分」的門檻，已自動幫他們 G +1 分。`);
+        render();
+        return;
+    }
+    
+    players.forEach((p) => {
+        if(p.job === "未選擇") return;
+        switch(eventId) {
+            case "E1":
+                if(p.job === "能源業" || p.job === "製造業") p.e = Math.max(0, p.e - 2);
+                if(p.job === "科技業") p.e += 1;
+                break;
+            case "E2":
+                if(p.job === "農業" || p.job === "觀光業") p.e = Math.max(0, p.e - 2);
+                if(p.job === "能源業") { p.pollution += 1; alert(`📢 觸發 E2：已自動幫 ${p.name} (能源業) 污染值+1，請實體拿取1張綠電資源卡！`); }
+                break;
+            case "E3":
+                if(p.job === "科技業") p.e += 1;
+                if(p.job === "能源業") p.e += 2;
+                break;
+            case "E4":
+                if(p.job === "服務業") p.e = Math.max(0, p.e - 1);
+                if(p.job === "製造業") p.e = Math.max(0, p.e - 2);
+                if(p.job === "農業") p.e += 1;
+                break;
+            case "E5":
+                if(p.job === "觀光業") p.e += 1;
+                if(p.job === "能源業" || p.job === "製造業") p.e = Math.max(0, p.e - 1);
+                if(p.job === "農業") p.e = Math.max(0, p.e - 2);
+                break;
+            case "E6":
+                if(p.job === "服務業") p.e += 1;
+                if(p.job === "製造業") p.e += 2;
+                break;
+            case "E7":
+                if(p.job === "科技業") p.e += 1;
+                if(p.job === "金融業") p.e += 2;
+                break;
+            case "E8":
+                if(p.job === "觀光業") p.e += 2;
+                if(p.job === "金融業") p.e += 2;
+                break;
+            case "E9":
+                if(p.job === "服務業" || p.job === "製造業") p.e += 1;
+                if(p.job === "能源業") p.e = Math.max(0, p.e - 1);
+                break;
+            case "E10":
+                if(p.job === "科技業") p.e = Math.max(0, p.e - 1);
+                if(p.job === "製造業") p.e = Math.max(0, p.e - 2);
+                break;
+            case "S1":
+                if(p.job === "科技業") p.s = Math.max(0, p.s - 1);
+                if(p.job === "製造業" || p.job === "服務業") p.s = Math.max(0, p.s - 2);
+                break;
+            case "S2":
+                if(p.job === "科技業" || p.job === "金融業") p.s = Math.max(0, p.s - 2);
+                break;
+            case "S3":
+                if(p.job === "製造業" || p.job === "服務業") p.s += 1;
+                if(p.job === "農業") p.s += 2;
+                break;
+            case "S4":
+                if(p.job === "製造業") p.s = Math.max(0, p.s - 1);
+                if(p.job === "服務業") p.s = Math.max(0, p.s - 2);
+                break;
+            case "S5":
+                if(p.job === "農業" || p.job === "服務業") p.s = Math.max(0, p.s - 1);
+                if(p.job === "製造業") p.s = Math.max(0, p.s - 2);
+                break;
+            case "S6":
+            case "S7":
+                if(p.job === "科技業" || p.job === "金融業" || p.job === "服務業") p.s += 1;
+                break;
+            case "S8":
+                if(p.job === "科技業") p.s += 1;
+                if(p.job === "觀光業" || p.job === "服務業") p.s = Math.max(0, p.s - 2);
+                break;
+            case "G1":
+                if(p.job === "農業" || p.job === "製造業" || p.job === "能源業") p.g += 1;
+                if(p.job === "科技業") p.g += 2;
+                break;
+            case "G2":
+                if(p.job === "金融業") p.g += 1;
+                if(p.job === "製造業" || p.job === "能源業") p.g = Math.max(0, p.g - 1);
+                break;
+            case "G3":
+                if(p.job === "金融業" || p.job === "科技業" || p.job === "製造業") p.g += 1;
+                break;
+            case "G4":
+                if(p.job === "製造業") p.g = Math.max(0, p.g - 1);
+                if(p.job === "金融業" || p.job === "科技業") p.g = Math.max(0, p.g - 2);
+                break;
+            case "G5":
+                if(p.job === "科技業") p.g = Math.max(0, p.g - 1);
+                if(p.job === "製造業" || p.job === "金融業") p.g = Math.max(0, p.g - 2);
+                break;
+            case "G6":
+                if(p.job === "製造業" || p.job === "金融業" || p.job === "服務業") p.g += 1;
+                break;
+            case "G7":
+                if(p.job === "金融業") p.g += 1;
+                if(p.job === "科技業") p.g += 2;
+                break;
+            case "G8":
+                if(p.job === "製造業" || p.job === "科技業") p.g += 1;
+                break;
+            case "G9":
+                if(p.job === "金融業") p.g = Math.max(0, p.g - 1);
+                if(p.job === "科技業" || p.job === "製造業") p.g = Math.max(0, p.g - 2);
+                break;
+        }
+    });
+    
+    alert(`✨ 事件卡自動連動計算完成！`);
+    render();
+}
+
+function calculateEndGame() {
+    let maxPollution = Math.max(...players.map(p => p.pollution));
+    players.forEach(p => { p.eliminated = (maxPollution > 0 && p.pollution === maxPollution); });
+    render(); 
+    
+    let htmlResult = "<h3>【環境崩壞：淘汰名單】</h3>";
+    let highestTotal = -999;
+    let winnerName = "";
+    
+    players.forEach(p => {
+        if(p.eliminated && maxPollution > 0) {
+            htmlResult += `<p>❌ <b>${p.name} (${p.job})</b> 因污染值全場最高 (${p.pollution} 點)，直接<b>淘汰</b>！</p>`;
+        }
+    });
+    
+    htmlResult += "<h3>【綜合貢獻度結算】</h3><ul>";
+    players.forEach(p => {
+        if(!p.eliminated || maxPollution === 0) {
+            let multiplier = 1.0;
+            let level = "無加成 (1.0 倍)";
+            if (p.e >= 3 && p.s >= 3 && p.g >= 3) { multiplier = 1.5; level = "優質永續大獎 (1.5 倍) ✨"; }
+            else if (p.e >= 1 && p.s >= 1 && p.g >= 1) { multiplier = 1.2; level = "基本永續加成 (1.2 倍) 👍"; }
+            
+            let esgSum = p.e + p.s + p.g;
+            let finalScore = Math.round((esgSum * multiplier - p.pollution) * 10) / 10;
+            
+            htmlResult += `<li><b>${p.name} (${p.job})</b>:<br>
+                           公式：(${p.e}E + ${p.s}S + ${p.g}G) × ${multiplier}倍 - ${p.pollution}污染 = <b style="font-size:1.1rem; color:var(--success);">${finalScore} 分</b></li>`;
+                           
+            if(finalScore > highestTotal) { highestTotal = finalScore; winnerName = `${p.name} (${p.job})`; }
+        }
+    });
+    htmlResult += "</ul><h2 style='color:var(--success); text-align:center;'>🏆 最終贏家：" + winnerName + "！</h2>";
+    document.getElementById('resultBody').innerHTML = htmlResult;
+    document.getElementById('resultModal').style.display = 'flex';
+}
+
+function closeModal() { document.getElementById('resultModal').style.display = 'none'; }
+function resetGame() {
+    if(confirm("確定要重設大螢幕，清空數據開啟全新一局嗎？")) {
+        players = [
+            { id: 1, name: "玩家 1", job: "金融業", e: 0, s: 0, g: 0, pollution: 0, impact: 0, eliminated: false },
+            { id: 2, name: "玩家 2", job: "能源業", e: 0, s: 0, g: 0, pollution: 0, impact: 0, eliminated: false },
+            { id: 3, name: "玩家 3", job: "製造業", e: 0, s: 0, g: 0, pollution: 0, impact: 0, eliminated: false },
+            { id: 4, name: "玩家 4", job: "科技業", e: 0, s: 0, g: 0, pollution: 0, impact: 0, eliminated: false }
+        ];
+        render();
+    }
+}
+render();
+</script>
+</body>
+</html>
